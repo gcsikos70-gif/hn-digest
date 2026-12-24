@@ -153,6 +153,22 @@ async def test_select_tech_stories_orders_by_score(monkeypatch: pytest.MonkeyPat
     assert [s.id for s in chosen] == [102, 101]
 
 
+async def test_select_tech_stories_deterministically_drops_show_and_ask(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_parse(model_class: type, request: Any) -> Selection:
+        # The model never sees the excluded stories; keep everything it is shown.
+        return Selection(verdicts=[Verdict(id=101, keep=True, reason="tech")])
+
+    monkeypatch.setattr(digest_module, "chat_parse_to_model", fake_parse)
+    stories = [
+        Story(id=101, title="Acme raises Series B", kind="story"),
+        Story(id=102, title="Show HN: My cool project", kind="story"),
+        Story(id=103, title="Ask HN: How do you take notes?", kind="ask"),
+        Story(id=104, title="My weekend hiking photos", kind="show"),
+    ]
+    chosen = await select_tech_stories(stories, max_stories=10)
+    assert [s.id for s in chosen] == [101]
+
+
 async def test_select_tech_stories_rejects_empty_selection(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_parse(model_class: type, request: Any) -> Selection:
         return Selection(verdicts=[Verdict(id=101, keep=False, reason="personal blog")])

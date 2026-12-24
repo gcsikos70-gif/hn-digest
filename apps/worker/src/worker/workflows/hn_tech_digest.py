@@ -30,6 +30,7 @@ gdrive = connector("google_drive_mcp")
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_ITEM_URL = "https://news.ycombinator.com/item?id={id}"
 CHAT_MODEL = "mistral-medium-latest"
+SELECT_MODEL = "mistral-large-latest"
 TTS_MODEL = "voxtral-mini-tts-3-0"
 TTS_VOICE_ID = "voice_3146"  # Olivia, the preset Hungarian voice
 FRONT_PAGE_SIZE = 40
@@ -284,13 +285,25 @@ async def fetch_hn_stories(limit: int = FRONT_PAGE_SIZE) -> list[Story]:
     retry_policy_max_attempts=3,
 )
 async def select_tech_stories(stories: list[Story], max_stories: int) -> list[Story]:
-    lines = "\n".join(
-        f"id={s.id} | type={s.kind} | score={s.score} | comments={s.comments} | "
-        f"domain={s.domain or 'none'} | {s.title}"
+    import re
+
+    # Deterministic exclusions the model cannot override: non-story item kinds and the
+    # classic self-promotion / discussion title prefixes.
+    prefix = re.compile(r"^\s*(show|ask|poll|job)\s+hn\s*:", re.IGNORECASE)
+    candidates = [
+        s
         for s in stories
+        if s.kind == "story" and not prefix.match(s.title)
+    ]
+    if not candidates:
+        raise workflows.WorkflowError("hn_no_tech_stories_selected", non_retryable=True)
+    lines = "\n".join(
+        f"id={s.id} | score={s.score} | comments={s.comments} | "
+        f"domain={s.domain or 'none'} | {s.title}"
+        for s in candidates
     )
     request = ChatCompletionRequest(
-        model=CHAT_MODEL,
+        model=SELECT_MODEL,
         messages=[
             UserMessage(
                 content=(
@@ -314,10 +327,10 @@ async def select_tech_stories(stories: list[Story], max_stories: int) -> list[St
         ],
     )
     selection = await chat_parse_to_model(Selection, request)
-    by_id = {s.id: s for s in stories}
+    by_id = {s.id: s for s in candidates}
     kept_ids = {v.id for v in selection.verdicts if v.keep and v.id in by_id}
     chosen = sorted(
-        (s for s in stories if s.id in kept_ids),
+        (s for s in candidates if s.id in kept_ids),
         key=lambda s: s.score,
         reverse=True,
     )
