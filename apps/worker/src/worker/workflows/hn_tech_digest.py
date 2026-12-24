@@ -30,7 +30,9 @@ gdrive = connector("google_drive_mcp")
 HN_API_BASE = "https://hacker-news.firebaseio.com/v0"
 HN_ITEM_URL = "https://news.ycombinator.com/item?id={id}"
 CHAT_MODEL = "mistral-medium-latest"
-SELECT_MODEL = "mistral-large-latest"
+# mistral-large-latest returns thinking chunks that break structured-output parsing, so
+# selection stays on the medium model; the deterministic pre-filter does the heavy lifting.
+SELECT_MODEL = "mistral-medium-latest"
 TTS_MODEL = "voxtral-mini-tts-3-0"
 TTS_VOICE_ID = "voice_3146"  # Olivia, the preset Hungarian voice
 FRONT_PAGE_SIZE = 40
