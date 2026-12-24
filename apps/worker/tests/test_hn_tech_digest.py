@@ -17,9 +17,9 @@ from worker.workflows.hn_tech_digest import (
     HnTechDigestWorkflow,
     Selection,
     Story,
-    _extract_thread_ids,
     _find_drive_link,
     _pick_from_address,
+    _pick_sender_address,
     _tool_json,
     build_send_email_arguments,
     fetch_hn_stories,
@@ -61,9 +61,24 @@ def test_pick_from_address_reads_from_like_keys() -> None:
     assert _pick_from_address({"to": "x@y.example"}) is None
 
 
-def test_extract_thread_ids_finds_ids() -> None:
-    parsed = {"threads": [{"id": "t1", "snippet": "hi"}, {"id": "t2", "messages": []}]}
-    assert _extract_thread_ids(parsed) == ["t1", "t2"]
+def test_pick_sender_address_reads_normalized_sender_field() -> None:
+    parsed = {
+        "threads": [
+            {"id": "t1", "messages": [{"id": "m1", "sender": "gcsikos70@gmail.com", "snippet": "hi"}]},
+            {"id": "t2", "messages": [{"id": "m2", "sender": "Gábor <gcsikos70@gmail.com>"}]},
+        ]
+    }
+    assert _pick_sender_address(parsed) == "gcsikos70@gmail.com"
+
+
+def test_pick_sender_address_ignores_message_ids() -> None:
+    parsed = {"threads": [{"id": "t1", "messages": [{"id": "m1", "toRecipients": ["x@y.example"]}]}]}
+    assert _pick_sender_address(parsed) is None
+
+
+def test_pick_sender_address_falls_back_to_from_headers() -> None:
+    thread = {"messages": [{"payload": {"headers": [{"name": "From", "value": "gabor@example.com"}]}}]}
+    assert _pick_sender_address(thread) == "gabor@example.com"
 
 
 def test_find_drive_link_prefers_web_view_link() -> None:

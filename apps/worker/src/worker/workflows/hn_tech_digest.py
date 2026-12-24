@@ -132,24 +132,30 @@ def _pick_from_address(node: object) -> Optional[str]:
     return max(set(candidates), key=candidates.count)
 
 
-def _extract_thread_ids(node: object) -> list[str]:
-    """Collect thread ids from a search_threads result, whatever its exact shape."""
-    thread_ids: list[str] = []
+def _pick_sender_address(node: object) -> Optional[str]:
+    """Read the user's own address from a search_threads result (messages[].sender).
 
-    def walk(value: object) -> None:
+    Falls back to From-style headers and from-like keys for other response shapes.
+    """
+    import re
+
+    pattern = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+    candidates: list[str] = []
+
+    def walk(value: object, in_sender: bool = False) -> None:
         if isinstance(value, dict):
-            if isinstance(value.get("id"), str) and any(
-                marker in value for marker in ("threadId", "historyId", "messages", "snippet")
-            ):
-                thread_ids.append(value["id"])
-            for v in value.values():
-                walk(v)
+            for key, v in value.items():
+                walk(v, in_sender or str(key).lower() in ("sender", "from"))
         elif isinstance(value, list):
             for v in value:
-                walk(v)
+                walk(v, in_sender)
+        elif isinstance(value, str) and in_sender:
+            candidates.extend(pattern.findall(value))
 
     walk(node)
-    return list(dict.fromkeys(thread_ids))
+    if not candidates:
+        return _pick_from_address(node)
+    return max(set(candidates), key=candidates.count)
 
 
 def build_send_email_arguments(
@@ -403,19 +409,11 @@ async def generate_audio(
 async def find_own_email_address(gmail_client: ConnectorClient = Depends(gmail)) -> str:
     result = await gmail_client.call_tool(
         tool_name="search_threads",
-        arguments={"query": "from:me", "pageSize": 5},
+        arguments={"query": "in:sent", "pageSize": 5},
     )
-    thread_ids = _extract_thread_ids(_tool_json(result))
-    for thread_id in thread_ids[:3]:
-        thread = _tool_json(
-            await gmail_client.call_tool(
-                tool_name="get_thread",
-                arguments={"threadId": thread_id, "messageFormat": "FULL_CONTENT"},
-            )
-        )
-        address = _pick_from_address(thread)
-        if address:
-            return address
+    address = _pick_sender_address(_tool_json(result))
+    if address:
+        return address
     raise workflows.WorkflowError(
         "gmail_own_address_not_found",
         non_retryable=True,
