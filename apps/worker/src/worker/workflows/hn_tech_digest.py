@@ -55,8 +55,14 @@ class DigestInput(BaseModel):
     dry_run: bool = False
 
 
+class Verdict(BaseModel):
+    id: int
+    keep: bool
+    reason: str
+
+
 class Selection(BaseModel):
-    story_ids: list[int]
+    verdicts: list[Verdict]
 
 
 class Digest(BaseModel):
@@ -289,19 +295,19 @@ async def select_tech_stories(stories: list[Story], max_stories: int) -> list[St
             UserMessage(
                 content=(
                     "You filter a Hacker News front-page snapshot for a tech-industry news digest.\n\n"
-                    "KEEP only tech-industry news: company news, product launches, funding and "
-                    "acquisitions, engineering breakthroughs, software engineering practice, tech "
-                    "policy and regulation, and science or research with clear industry impact.\n\n"
-                    "EXCLUDE everything else: personal blogs and personal essays, hobby projects, "
-                    "any title starting with 'Show HN:' (self-promotion, always exclude), 'Ask HN' "
-                    "text posts, job posts, polls, sports, entertainment, health or drug policy, "
-                    "opinion pieces and essays (even about tech) that are not news about companies, "
-                    "products or the industry, and politics unrelated to tech.\n\n"
-                    "Be selective: return FEWER than the maximum (even zero) rather than filling "
-                    "the quota. Only include a story when it is clearly tech-industry news; when in "
-                    "doubt, leave it out.\n\n"
-                    f"Select at most {max_stories} stories, most important first. Return ONLY ids "
-                    "that appear in the list below.\n\n"
+                    "For EACH story below, decide keep=true or keep=false with a short reason "
+                    "(3-6 words).\n\n"
+                    "keep=true ONLY for clear tech-industry news: company news, product launches, "
+                    "funding and acquisitions, engineering breakthroughs, software engineering "
+                    "practice, tech policy and regulation, and science or research with clear "
+                    "industry impact.\n\n"
+                    "keep=false for everything else: personal blogs and personal essays, hobby "
+                    "projects, any title starting with 'Show HN:' (always exclude), 'Ask HN' text "
+                    "posts, job posts, polls, sports, entertainment, health or drug policy, retro "
+                    "and opinion essays (even about tech), market reports signed by an individual "
+                    "author, and politics unrelated to tech.\n\n"
+                    "Be strict: when in doubt, keep=false. Do not keep a story just to fill a "
+                    "quota.\n\n"
                     f"Stories:\n{lines}"
                 )
             )
@@ -309,7 +315,12 @@ async def select_tech_stories(stories: list[Story], max_stories: int) -> list[St
     )
     selection = await chat_parse_to_model(Selection, request)
     by_id = {s.id: s for s in stories}
-    chosen = [by_id[sid] for sid in selection.story_ids if sid in by_id]
+    kept_ids = {v.id for v in selection.verdicts if v.keep and v.id in by_id}
+    chosen = sorted(
+        (s for s in stories if s.id in kept_ids),
+        key=lambda s: s.score,
+        reverse=True,
+    )
     if not chosen:
         raise workflows.WorkflowError("hn_no_tech_stories_selected", non_retryable=True)
     return chosen[:max_stories]

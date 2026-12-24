@@ -17,6 +17,7 @@ from worker.workflows.hn_tech_digest import (
     HnTechDigestWorkflow,
     Selection,
     Story,
+    Verdict,
     _find_drive_link,
     _pick_from_address,
     _pick_sender_address,
@@ -115,22 +116,46 @@ async def test_fetch_hn_stories_parses_front_page(monkeypatch: pytest.MonkeyPatc
     assert stories[2].url is None
 
 
-async def test_select_tech_stories_drops_unknown_ids(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_select_tech_stories_keeps_only_kept_verdicts(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_parse(model_class: type, request: Any) -> Selection:
-        return Selection(story_ids=[101, 999, 102])
+        return Selection(
+            verdicts=[
+                Verdict(id=101, keep=True, reason="company funding news"),
+                Verdict(id=102, keep=False, reason="personal blog"),
+                Verdict(id=999, keep=True, reason="unknown id"),
+            ]
+        )
 
     monkeypatch.setattr(digest_module, "chat_parse_to_model", fake_parse)
     stories = [
-        Story(id=101, title="Acme raises Series B"),
-        Story(id=102, title="My weekend hiking photos"),
+        Story(id=101, title="Acme raises Series B", score=100),
+        Story(id=102, title="My weekend hiking photos", score=300),
     ]
     chosen = await select_tech_stories(stories, max_stories=10)
-    assert [s.id for s in chosen] == [101, 102]
+    assert [s.id for s in chosen] == [101]
+
+
+async def test_select_tech_stories_orders_by_score(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_parse(model_class: type, request: Any) -> Selection:
+        return Selection(
+            verdicts=[
+                Verdict(id=101, keep=True, reason="tech"),
+                Verdict(id=102, keep=True, reason="tech"),
+            ]
+        )
+
+    monkeypatch.setattr(digest_module, "chat_parse_to_model", fake_parse)
+    stories = [
+        Story(id=101, title="Low score", score=10),
+        Story(id=102, title="High score", score=500),
+    ]
+    chosen = await select_tech_stories(stories, max_stories=10)
+    assert [s.id for s in chosen] == [102, 101]
 
 
 async def test_select_tech_stories_rejects_empty_selection(monkeypatch: pytest.MonkeyPatch) -> None:
     async def fake_parse(model_class: type, request: Any) -> Selection:
-        return Selection(story_ids=[999])
+        return Selection(verdicts=[Verdict(id=101, keep=False, reason="personal blog")])
 
     monkeypatch.setattr(digest_module, "chat_parse_to_model", fake_parse)
     with pytest.raises(Exception):
