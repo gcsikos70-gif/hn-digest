@@ -364,7 +364,7 @@ async def generate_audio(
         input=script,
         voice_id=TTS_VOICE_ID,
         response_format="mp3",
-        additional_properties={"language": "hu"},
+        language="hu",
     )
     audio_b64 = response.audio_data
     if not audio_b64:
