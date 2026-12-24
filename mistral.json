@@ -1,7 +1,12 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 4,
   "kind": "app",
   "name": "hn-digest",
+  "deployment": {
+    "organizationId": "90e1d1cd-4bef-41c3-aca8-ac9df3d4e1f0",
+    "workspaceId": "6b17afc0-6bd6-4e69-9e6c-344af073d392",
+    "workflow": "hn-digest-worker"
+  },
   "modules": [
     {
       "type": "app",
