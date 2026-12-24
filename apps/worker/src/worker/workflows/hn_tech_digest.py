@@ -359,12 +359,13 @@ async def generate_audio(
     import base64
 
     client = get_mistral_client()
+    # No `language` parameter: the API rejects it for this model, and the model speaks the
+    # language of the input text, which is Hungarian.
     response = await client.audio.speech.complete_async(
         model=TTS_MODEL,
         input=script,
         voice_id=TTS_VOICE_ID,
         response_format="mp3",
-        language="hu",
     )
     audio_b64 = response.audio_data
     if not audio_b64:
