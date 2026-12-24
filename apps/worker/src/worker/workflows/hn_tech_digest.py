@@ -288,7 +288,8 @@ async def select_tech_stories(stories: list[Story], max_stories: int) -> list[St
                     "policy and regulation, and science or research with clear industry impact.\n\n"
                     "EXCLUDE everything else: personal blogs and personal essays, hobby projects, "
                     "'Show HN' self-promotion, 'Ask HN' text posts, job posts, polls, sports, "
-                    "entertainment, and politics unrelated to the tech industry.\n\n"
+                    "entertainment, opinion pieces and essays (even about tech) that are not news "
+                    "about companies, products or the industry, and politics unrelated to tech.\n\n"
                     f"Select at most {max_stories} stories, most important first. Return ONLY ids "
                     "that appear in the list below.\n\n"
                     f"Stories:\n{lines}"
@@ -334,11 +335,12 @@ async def write_digest(stories: list[Story], date_label: str) -> Digest:
                     "3. html_body: the same digest as simple HTML (h2, p, ol, li, a). Link each "
                     "headline to the story URL and add the HN discussion link per item. No "
                     "scripts, no external CSS.\n"
-                    "4. script: a podcast-style Hungarian spoken script of 200-260 words that "
-                    "presents the top headlines. Friendly radio-host tone: a short greeting, the "
-                    "headlines with one spoken sentence each, and a sign-off. Pure speakable text: "
-                    "no URLs, no markdown, no bullet characters, no stage directions. Do not invent "
-                    "facts that are not in the stories."
+                    "4. script: a podcast-style Hungarian spoken script of 200-260 words (count the "
+                    "words before finishing; if under 200, expand with one more spoken sentence per "
+                    "story) that presents the top headlines. Friendly radio-host tone: a short "
+                    "greeting, the headlines with one spoken sentence each, and a sign-off. Pure "
+                    "speakable text: no URLs, no markdown, no bullet characters, no stage "
+                    "directions. Do not invent facts that are not in the stories."
                 )
             )
         ],
